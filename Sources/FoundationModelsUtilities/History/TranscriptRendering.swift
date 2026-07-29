@@ -11,6 +11,7 @@
 //===----------------------------------------------------------------------===//
 import FoundationModels
 
+@available(iOS 26, macOS 26, visionOS 26, watchOS 27, *)
 extension Transcript.Entry {
   /// Plain-text role-tagged rendering of this entry, suitable for embedding
   /// in an LLM prompt. Returns `nil` for entries without conversational
@@ -39,6 +40,7 @@ extension Transcript.Entry {
   }
 }
 
+@available(iOS 26, macOS 26, visionOS 26, watchOS 27, *)
 extension Sequence where Element == Transcript.Entry {
   /// Renders the entries as role-tagged lines joined by `separator`,
   /// omitting non-conversational entries.
@@ -47,6 +49,7 @@ extension Sequence where Element == Transcript.Entry {
   }
 }
 
+@available(iOS 26, macOS 26, visionOS 26, watchOS 27, *)
 extension Sequence where Element == Transcript.Segment {
   /// Concatenates the textual content of any text segments, ignoring
   /// structured content and attachments.
