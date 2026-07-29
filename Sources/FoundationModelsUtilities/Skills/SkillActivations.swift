@@ -20,6 +20,7 @@ import Synchronization
 /// conforms to `Observable`, you can use it to drive UI updates or
 /// other reactions when the model activates or deactivates skills.
 ///
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 public final class SkillActivations: Sendable, Observable {
   private let _registrar = ObservationRegistrar()
   private let _names = Mutex<[String]>([])

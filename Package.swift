@@ -16,9 +16,9 @@ import PackageDescription
 let package = Package(
   name: "foundation-models-utilities",
   platforms: [
-    .macOS("15.0"),
-    .iOS("18.0"),
-    .visionOS("2.0")
+    .macOS("12.0"),
+    .iOS("15.0"),
+    .visionOS("1.0")
   ],
   products: [
     .library(
