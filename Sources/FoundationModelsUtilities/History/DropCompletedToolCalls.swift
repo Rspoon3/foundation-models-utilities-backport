@@ -11,6 +11,7 @@
 //===----------------------------------------------------------------------===//
 public import FoundationModels
 
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 extension LanguageModelSession.DynamicProfile {
   /// Returns a modified profile that removes completed tool-call and
   /// tool-output entries from the transcript before each generation.
@@ -40,6 +41,7 @@ extension LanguageModelSession.DynamicProfile {
   }
 }
 
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 private struct DropCompletedToolCallsModifier: LanguageModelSession.DynamicProfileModifier {
   @SessionProperty(\.history)
   private var history

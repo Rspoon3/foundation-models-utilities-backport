@@ -12,6 +12,7 @@
 public import FoundationModels
 private import Foundation
 
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 extension LanguageModelSession.DynamicProfile {
   /// Returns a modified profile that summarizes the transcript when it
   /// exceeds an entry threshold, replacing older entries with a condensed
@@ -67,6 +68,7 @@ extension LanguageModelSession.DynamicProfile {
   }
 }
 
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 private struct SummarizeHistoryModifier<Model: LanguageModel>: LanguageModelSession
     .DynamicProfileModifier
 {

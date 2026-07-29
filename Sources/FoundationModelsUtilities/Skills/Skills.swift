@@ -52,6 +52,7 @@ public import FoundationModels
 ///     }
 /// }
 /// ```
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 public struct Skills: DynamicInstructions {
   /// The default leading instructions rendered above the list of skills.
   private static let defaultInstructions = Instructions {
@@ -202,6 +203,7 @@ public struct Skills: DynamicInstructions {
   }
 }
 
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 private struct ToggleSkillTool: @unchecked Sendable, Tool {
   let name: String
   let description: String

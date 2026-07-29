@@ -36,6 +36,7 @@ private import UniformTypeIdentifiers
 /// let session = LanguageModelSession(model: model)
 /// let response = try await session.respond(to: "Hello!")
 /// ```
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 public struct ChatCompletionsLanguageModel: Sendable, LanguageModel {
   /// The name of the underlying model, sent in the `model` field of each
   /// chat completion request.
@@ -184,6 +185,7 @@ public struct ChatCompletionsLanguageModel: Sendable, LanguageModel {
     }
   }
 
+  @available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
   public struct Executor: LanguageModelExecutor {
     public typealias Model = ChatCompletionsLanguageModel
     private let configuration: Configuration
@@ -572,6 +574,7 @@ public struct ChatCompletionsLanguageModel: Sendable, LanguageModel {
   }
 }
 
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 private struct ChatCompletionsClient {
   let baseURL: URL
   let headers: [String: String]

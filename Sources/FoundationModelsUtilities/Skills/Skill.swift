@@ -62,6 +62,7 @@ public import FoundationModels
 ///
 /// Instructions-based skills can optionally be deactivated by the model
 /// after activation, which can help combat context pollution.
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 public struct Skill {
   var name: String { storage.name }
 
@@ -229,6 +230,7 @@ public struct Skill {
   }
 }
 
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 struct InstructionsSkill {
   let name: String
   let description: String
@@ -238,6 +240,7 @@ struct InstructionsSkill {
   let onDeactivate: @Sendable () -> Void
 }
 
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 struct PromptSkill {
   let name: String
   let description: String

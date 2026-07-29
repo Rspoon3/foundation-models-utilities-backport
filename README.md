@@ -3,6 +3,16 @@
   &nbsp;Foundation Models framework utilities
 </h1>
 
+## This fork
+
+This is a fork of [apple/foundation-models-utilities](https://github.com/apple/foundation-models-utilities). Upstream declares a package-wide `platforms` minimum of iOS/macOS/visionOS 27, which forces that floor onto any app that links it — even one that only wants the parts of this package that don't actually need iOS 27 (like `ChatCompletionsLanguageModel`, which works against any OpenAI-compatible endpoint).
+
+This fork lowers the package's declared minimum to iOS/macOS/visionOS 26 and adds explicit `@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)` annotations to every declaration that actually depends on iOS-27-exclusive Foundation Models APIs (`LanguageModel`, `LanguageModelExecutor`, `LanguageModelSession.DynamicProfile`, `DynamicInstructions`, and related types). The library target now builds cleanly at deployment target 26 on both macOS and iOS — verified via cross-compilation (`swift build --sdk <iphoneos SDK> --triple arm64-apple-ios26.0`) — while every symbol that genuinely requires iOS 27 is still gated behind `@available` at the call site, exactly as it would be if you'd written the gating yourself.
+
+**Known limitation:** only the library target (`FoundationModelsUtilities`) was gated. The test targets (`FoundationModelsUtilitiesTests`, `FoundationModelsUtilitiesIntegrationTests`) still assume a 27-only deployment target in several files (e.g. `MockModel.swift`) and won't build at target 26 — this doesn't affect consuming the library as a dependency, since downstream packages never build another package's test target, but it does mean `swift test` on this fork requires building against iOS/macOS 27.
+
+The rest of this README is unchanged from upstream.
+
 ## Overview
 
 This package adds extra utilities for working with LLMs via the [Foundation Models framework](https://developer.apple.com/documentation/FoundationModels), such as custom skills, context management helpers, and a chat completions client that connects to a hosted model of your choice.

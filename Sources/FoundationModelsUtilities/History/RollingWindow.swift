@@ -11,6 +11,7 @@
 //===----------------------------------------------------------------------===//
 public import FoundationModels
 
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 extension LanguageModelSession.DynamicProfile {
   /// Returns a modified profile that keeps only the most recent transcript
   /// entries, discarding older ones each time a new prompt is sent.
@@ -66,6 +67,7 @@ extension LanguageModelSession.DynamicProfile {
   }
 }
 
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 private struct RollingWindowModifier: LanguageModelSession.DynamicProfileModifier {
   @SessionProperty(\.history)
   private var history

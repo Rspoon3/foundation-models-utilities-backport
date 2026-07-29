@@ -38,6 +38,7 @@
 ///
 /// The builder supports `if`/`else` branches, optional expressions,
 /// and `for`-`in` loops.
+@available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 @resultBuilder
 public struct SkillsBuilder {
   /// Combines partial results from each statement in the builder body
