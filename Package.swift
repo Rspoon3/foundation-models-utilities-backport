@@ -18,7 +18,8 @@ let package = Package(
   platforms: [
     .macOS("12.0"),
     .iOS("15.0"),
-    .visionOS("1.0")
+    .visionOS("1.0"),
+    .watchOS("9.0")
   ],
   products: [
     .library(
