@@ -189,6 +189,19 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
       self.param = param
       self.code = code
     }
+
+    /// The server's message, followed by its error code and offending
+    /// parameter when it supplied them. Without this, `localizedDescription`
+    /// falls back to a generic "The operation couldn't be completed" string
+    /// and the server's explanation is lost.
+    public var errorDescription: String? {
+      let details = [
+        code.map { "code: \($0)" },
+        param.map { "param: \($0)" }
+      ].compactMap { $0 }
+      guard !details.isEmpty else { return message }
+      return "\(message) (\(details.joined(separator: ", ")))"
+    }
   }
 
   /// An error raised by ``ResponsesLanguageModel`` when a request cannot be

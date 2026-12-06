@@ -40,6 +40,34 @@ extension ResponsesTests {
       }
     }
 
+    @Test func `surfaces the server message in the error description`() async throws {
+      ResponsesMockSSEProtocol.handler = { _ in
+        (200, ResponsesMockSSE.apiError(message: "Rate limit exceeded"))
+      }
+
+      let session = LanguageModelSession(model: makeResponsesMockModel())
+      do {
+        _ = try await session.respond(to: "test")
+        Issue.record("Expected the request to throw")
+      } catch {
+        #expect(error.localizedDescription.contains("Rate limit exceeded"))
+      }
+    }
+
+    @Test func `includes code and param in the error description`() {
+      let error = ResponsesLanguageModel.APIError(
+        message: "Unsupported value",
+        type: "invalid_request_error",
+        param: "reasoning.effort",
+        code: "unsupported_value"
+      )
+      #expect(
+        error.localizedDescription
+          == "Unsupported value (code: unsupported_value, param: reasoning.effort)"
+      )
+      #expect(ResponsesLanguageModel.APIError(message: "Only a message").localizedDescription == "Only a message")
+    }
+
     @Test func `throws on response.failed event`() async throws {
       ResponsesMockSSEProtocol.handler = { _ in
         (200, ResponsesMockSSE.failed(message: "Model overloaded"))
