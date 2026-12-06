@@ -87,6 +87,15 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
   /// Responses-compatible server supports it.
   public var preservesReasoning: Bool
 
+  /// Whether tool and structured-output schemas are sent with `strict: true`.
+  ///
+  /// OpenAI's strict mode requires every property to be listed as required and
+  /// rejects the request otherwise, so a tool with an optional parameter fails
+  /// with `invalid_function_parameters`. Defaults to `false`, which accepts any
+  /// schema (as Chat Completions does); turn it on only if every schema is
+  /// strict-compatible and you want the server to enforce it.
+  public var strictSchemas: Bool
+
   // Overridden in tests to inject a URLSession with mock protocol handlers.
   var urlSession: URLSession?
 
@@ -111,6 +120,8 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
   ///     default) omits it.
   ///   - preservesReasoning: Whether to request, keep and replay encrypted
   ///     reasoning. See ``preservesReasoning``. Defaults to `false`.
+  ///   - strictSchemas: Whether to send schemas with `strict: true`. See
+  ///     ``strictSchemas``. Defaults to `false`.
   public init(
     name: String,
     url: URL,
@@ -119,7 +130,8 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
     urlSessionConfiguration: URLSessionConfiguration? = nil,
     reasoningEffort: String? = nil,
     reasoningSummary: String? = nil,
-    preservesReasoning: Bool = false
+    preservesReasoning: Bool = false,
+    strictSchemas: Bool = false
   ) {
     self.name = name
     self.url = url
@@ -128,6 +140,7 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
     self.reasoningEffort = reasoningEffort
     self.reasoningSummary = reasoningSummary
     self.preservesReasoning = preservesReasoning
+    self.strictSchemas = strictSchemas
     self.urlSession = urlSessionConfiguration.map { URLSession(configuration: $0) }
   }
 
@@ -148,6 +161,7 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
       reasoningEffort: reasoningEffort,
       reasoningSummary: reasoningSummary,
       preservesReasoning: preservesReasoning,
+      strictSchemas: strictSchemas,
       urlSession: urlSession
     )
   }
@@ -271,6 +285,7 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
       fileprivate let reasoningEffort: String?
       fileprivate let reasoningSummary: String?
       fileprivate let preservesReasoning: Bool
+      fileprivate let strictSchemas: Bool
       fileprivate let urlSession: URLSession?
 
       public static func == (lhs: Configuration, rhs: Configuration) -> Bool {
@@ -280,6 +295,7 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
           && lhs.reasoningEffort == rhs.reasoningEffort
           && lhs.reasoningSummary == rhs.reasoningSummary
           && lhs.preservesReasoning == rhs.preservesReasoning
+          && lhs.strictSchemas == rhs.strictSchemas
       }
 
       public func hash(into hasher: inout Hasher) {
@@ -289,6 +305,7 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
         hasher.combine(reasoningEffort)
         hasher.combine(reasoningSummary)
         hasher.combine(preservesReasoning)
+        hasher.combine(strictSchemas)
       }
     }
 
@@ -326,7 +343,8 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
           ResponsesClient.Tool(
             name: tool.name,
             description: tool.description,
-            parameters: tool.parameters
+            parameters: tool.parameters,
+            strict: configuration.strictSchemas
           )
         },
         toolChoice: ResponsesClient.ResponseRequest.ToolChoice(
@@ -343,7 +361,8 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
           ResponsesClient.TextConfig(
             format: ResponsesClient.TextConfig.Format(
               name: schema.name,
-              schema: schema
+              schema: schema,
+              strict: configuration.strictSchemas
             )
           )
         },
@@ -1316,7 +1335,7 @@ private struct ResponsesClient {
     var name: String
     var description: String
     var parameters: GenerationSchema
-    var strict = true
+    var strict: Bool
   }
 
   struct TextConfig: Encodable {
@@ -1326,7 +1345,7 @@ private struct ResponsesClient {
       var type = "json_schema"
       var name: String
       var schema: GenerationSchema
-      var strict = true
+      var strict: Bool
     }
   }
 

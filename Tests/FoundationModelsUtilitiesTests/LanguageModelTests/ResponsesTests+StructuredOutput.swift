@@ -64,6 +64,22 @@ extension ResponsesTests {
       let format = try #require(text["format"] as? [String: Any])
       #expect(format["type"] as? String == "json_schema")
       #expect(format["name"] != nil)
+      #expect(format["strict"] as? Bool == false)
+    }
+
+    @Test func `sends strict structured output when enabled`() async throws {
+      ResponsesMockSSEProtocol.handler = { _ in
+        (200, ResponsesMockSSE.text(#"{"temperature": 72, "condition": "sunny"}"#))
+      }
+
+      let session = LanguageModelSession(model: makeResponsesMockModel(strictSchemas: true))
+      let _ = try await session.respond(
+        to: "Weather?",
+        generating: MockWeatherInfo.self
+      )
+
+      let text = try #require(try responsesRequestBody()["text"] as? [String: Any])
+      let format = try #require(text["format"] as? [String: Any])
       #expect(format["strict"] as? Bool == true)
     }
 

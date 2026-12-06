@@ -252,7 +252,21 @@ extension ResponsesTests {
       let tool = tools.first
       #expect(tool?["type"] as? String == "function")
       #expect(tool?["name"] as? String == "get_weather")
-      #expect(tool?["strict"] as? Bool == true)
+      // Non-strict by default: strict mode rejects tools with optional parameters.
+      #expect(tool?["strict"] as? Bool == false)
+    }
+
+    @Test func `sends strict tool schemas when enabled`() async throws {
+      ResponsesMockSSEProtocol.handler = { _ in (200, ResponsesMockSSE.text("OK")) }
+
+      let session = LanguageModelSession(
+        model: makeResponsesMockModel(strictSchemas: true),
+        tools: [MockWeatherTool()]
+      )
+      let _ = try await session.respond(to: "test")
+
+      let tools = try #require(try responsesRequestBody()["tools"] as? [[String: Any]])
+      #expect(tools.first?["strict"] as? Bool == true)
     }
 
     @Test func `round-trips call_id through function_call_output`() async throws {

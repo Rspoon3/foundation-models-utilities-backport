@@ -23,7 +23,8 @@ func makeResponsesMockModel(
   supportsGuidedGeneration: Bool = true,
   reasoningEffort: String? = nil,
   reasoningSummary: String? = nil,
-  preservesReasoning: Bool = false
+  preservesReasoning: Bool = false,
+  strictSchemas: Bool = false
 ) -> ResponsesLanguageModel {
   let config = URLSessionConfiguration.ephemeral
   config.protocolClasses = [ResponsesMockSSEProtocol.self]
@@ -34,7 +35,8 @@ func makeResponsesMockModel(
     supportsGuidedGeneration: supportsGuidedGeneration,
     reasoningEffort: reasoningEffort,
     reasoningSummary: reasoningSummary,
-    preservesReasoning: preservesReasoning
+    preservesReasoning: preservesReasoning,
+    strictSchemas: strictSchemas
   )
   model.urlSession = URLSession(configuration: config)
   return model
