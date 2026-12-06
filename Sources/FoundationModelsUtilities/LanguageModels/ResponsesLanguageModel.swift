@@ -60,6 +60,33 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
 
   public var supportsGuidedGeneration: Bool
 
+  /// The value sent in the request's `reasoning.effort` field, or `nil` to omit
+  /// it and let the model use its own default.
+  ///
+  /// Accepted values depend on the model (for example `"none"`, `"low"`,
+  /// `"medium"`, `"high"`, `"xhigh"`). Some models reject `"none"`, so leave
+  /// this `nil` unless you need a specific level.
+  public var reasoningEffort: String?
+
+  /// The value sent in the request's `reasoning.summary` field (for example
+  /// `"auto"`, `"concise"` or `"detailed"`), or `nil` to omit it.
+  ///
+  /// Summaries are the only reasoning text the API exposes, and some accounts
+  /// must be verified before they are returned.
+  public var reasoningSummary: String?
+
+  /// Whether the model asks for, keeps and replays the encrypted reasoning
+  /// that the API returns with each reasoning item.
+  ///
+  /// When `true`, each request sets `include: ["reasoning.encrypted_content"]`.
+  /// The returned blob is stored in the transcript reasoning entry's
+  /// ``Transcript/Reasoning/signature`` and sent back as the `reasoning` input
+  /// item on the next request, so a model that calls tools keeps its own
+  /// reasoning across steps even though requests are stateless
+  /// (`store: false`). Defaults to `false` because not every
+  /// Responses-compatible server supports it.
+  public var preservesReasoning: Bool
+
   // Overridden in tests to inject a URLSession with mock protocol handlers.
   var urlSession: URLSession?
 
@@ -78,17 +105,29 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
   ///     to build the `URLSession` that drives requests. Use this to tune
   ///     timeouts, proxies, or other transport settings. When `nil`, an
   ///     ephemeral configuration is used.
+  ///   - reasoningEffort: The `reasoning.effort` request value. `nil` (the
+  ///     default) omits it.
+  ///   - reasoningSummary: The `reasoning.summary` request value. `nil` (the
+  ///     default) omits it.
+  ///   - preservesReasoning: Whether to request, keep and replay encrypted
+  ///     reasoning. See ``preservesReasoning``. Defaults to `false`.
   public init(
     name: String,
     url: URL,
     additionalHeaders: [String: String] = [:],
     supportsGuidedGeneration: Bool = true,
-    urlSessionConfiguration: URLSessionConfiguration? = nil
+    urlSessionConfiguration: URLSessionConfiguration? = nil,
+    reasoningEffort: String? = nil,
+    reasoningSummary: String? = nil,
+    preservesReasoning: Bool = false
   ) {
     self.name = name
     self.url = url
     self.additionalHeaders = additionalHeaders
     self.supportsGuidedGeneration = supportsGuidedGeneration
+    self.reasoningEffort = reasoningEffort
+    self.reasoningSummary = reasoningSummary
+    self.preservesReasoning = preservesReasoning
     self.urlSession = urlSessionConfiguration.map { URLSession(configuration: $0) }
   }
 
@@ -106,6 +145,9 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
       modelName: name,
       url: url,
       additionalHeaders: additionalHeaders,
+      reasoningEffort: reasoningEffort,
+      reasoningSummary: reasoningSummary,
+      preservesReasoning: preservesReasoning,
       urlSession: urlSession
     )
   }
@@ -213,18 +255,27 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
       fileprivate let modelName: String
       fileprivate let url: URL
       fileprivate let additionalHeaders: [String: String]
+      fileprivate let reasoningEffort: String?
+      fileprivate let reasoningSummary: String?
+      fileprivate let preservesReasoning: Bool
       fileprivate let urlSession: URLSession?
 
       public static func == (lhs: Configuration, rhs: Configuration) -> Bool {
         lhs.modelName == rhs.modelName
           && lhs.url == rhs.url
           && lhs.additionalHeaders == rhs.additionalHeaders
+          && lhs.reasoningEffort == rhs.reasoningEffort
+          && lhs.reasoningSummary == rhs.reasoningSummary
+          && lhs.preservesReasoning == rhs.preservesReasoning
       }
 
       public func hash(into hasher: inout Hasher) {
         hasher.combine(modelName)
         hasher.combine(url)
         hasher.combine(additionalHeaders)
+        hasher.combine(reasoningEffort)
+        hasher.combine(reasoningSummary)
+        hasher.combine(preservesReasoning)
       }
     }
 
@@ -282,7 +333,14 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
               schema: schema
             )
           )
-        }
+        },
+        reasoning: configuration.reasoningEffort == nil && configuration.reasoningSummary == nil
+          ? nil
+          : ResponsesClient.ReasoningConfig(
+            effort: configuration.reasoningEffort,
+            summary: configuration.reasoningSummary
+          ),
+        include: configuration.preservesReasoning ? ["reasoning.encrypted_content"] : nil
       )
 
       // Stream the response back into the framework via `channel`.
@@ -319,8 +377,16 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
       // split into multiple transcript entries - the framework only coalesces
       // consecutive events of the same type into the trailing entry.
       let responseEntryID = UUID().uuidString
-      let reasoningEntryID = UUID().uuidString
       let toolCallsEntryID = UUID().uuidString
+
+      // Each reasoning item gets its own transcript entry, keyed by the API's
+      // item id (`rs_...`), so its encrypted content can be replayed with the
+      // matching `id`. Events that carry no item id share one fallback entry.
+      let fallbackReasoningEntryID = UUID().uuidString
+      func reasoningEntryID(for itemID: String?) -> String {
+        guard let itemID, !itemID.isEmpty else { return fallbackReasoningEntryID }
+        return itemID
+      }
 
       // Returns the bookkeeping key for a function-call event, creating a
       // record (and aliases) when the event is the call's first sighting.
@@ -454,7 +520,7 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
             streamedReasoningKeys.insert(reasoningKey)
             await channel.send(
               .reasoning(
-                entryID: reasoningEntryID,
+                entryID: reasoningEntryID(for: event.itemId),
                 action: .appendText(delta, tokenCount: 1)
               )
             )
@@ -468,7 +534,7 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
           {
             await channel.send(
               .reasoning(
-                entryID: reasoningEntryID,
+                entryID: reasoningEntryID(for: event.itemId),
                 action: .appendText(text, tokenCount: 1)
               )
             )
@@ -527,6 +593,19 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
           await applyAuthoritativeArguments(key: key, arguments)
 
         case "response.output_item.done":
+          // A completed reasoning item carries the encrypted reasoning when it
+          // was requested. Store it as the entry's signature so it is replayed
+          // on the next request.
+          if let item = event.item, item.type == "reasoning",
+            let encrypted = item.encryptedContent, !encrypted.isEmpty
+          {
+            await channel.send(
+              .reasoning(
+                entryID: reasoningEntryID(for: item.id ?? event.itemId),
+                action: .updateSignature(Data(encrypted.utf8), tokenCount: 0)
+              )
+            )
+          }
           if let item = event.item, item.type == "function_call" {
             guard let key = callKey(
               outputIndex: event.outputIndex,
@@ -854,19 +933,34 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
           }
 
         case .reasoning(let reasoning):
-          // Replay reasoning as a summary-only `reasoning` item. The framework
-          // exposes only the summary text (no `encrypted_content`), so this
-          // provides context without continuing a reasoning chain.
           let text = reasoning.segments.compactMap { segment -> String? in
             if case .text(let textSegment) = segment { return textSegment.content }
             return nil
           }.joined()
-          items.append(
-            ResponsesClient.InputItem(
-              type: "reasoning",
-              summary: [ResponsesClient.SummaryPart(text: text)]
+          if let signature = reasoning.signature,
+            let encrypted = String(data: signature, encoding: .utf8),
+            !encrypted.isEmpty
+          {
+            // The entry holds the item's encrypted reasoning: replay it with
+            // its original id so the model continues its own reasoning chain.
+            items.append(
+              ResponsesClient.InputItem(
+                type: "reasoning",
+                id: reasoning.id,
+                summary: text.isEmpty ? [] : [ResponsesClient.SummaryPart(text: text)],
+                encryptedContent: encrypted
+              )
             )
-          )
+          } else if !text.isEmpty {
+            // No encrypted reasoning (it wasn't requested, or the entry came
+            // from another provider): replay the summary as context only.
+            items.append(
+              ResponsesClient.InputItem(
+                type: "reasoning",
+                summary: [ResponsesClient.SummaryPart(text: text)]
+              )
+            )
+          }
 
         case .data:
           // Data entries carry custom binary payloads. This model does not
@@ -1085,6 +1179,8 @@ private struct ResponsesClient {
     var tools: [Tool]
     var toolChoice: ToolChoice
     var text: TextConfig?
+    var reasoning: ReasoningConfig?
+    var include: [String]?
     var stream = true
     // Stateless: replay the full transcript as `input` every turn and never
     // reference `previous_response_id`, so don't accumulate stored responses.
@@ -1099,6 +1195,8 @@ private struct ResponsesClient {
       case tools
       case toolChoice = "tool_choice"
       case text
+      case reasoning
+      case include
       case stream
       case store
     }
@@ -1106,6 +1204,7 @@ private struct ResponsesClient {
 
   struct InputItem: Encodable {
     var type: String
+    var id: String? = nil
     var role: String? = nil
     var content: MessageContent? = nil
     var callId: String? = nil
@@ -1113,9 +1212,11 @@ private struct ResponsesClient {
     var arguments: String? = nil
     var output: String? = nil
     var summary: [SummaryPart]? = nil
+    var encryptedContent: String? = nil
 
     private enum CodingKeys: String, CodingKey {
       case type
+      case id
       case role
       case content
       case callId = "call_id"
@@ -1123,18 +1224,21 @@ private struct ResponsesClient {
       case arguments
       case output
       case summary
+      case encryptedContent = "encrypted_content"
     }
 
     func encode(to encoder: Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
 
       try container.encode(type, forKey: .type)
+      try container.encodeIfPresent(id, forKey: .id)
       try container.encodeIfPresent(role, forKey: .role)
       try container.encodeIfPresent(callId, forKey: .callId)
       try container.encodeIfPresent(name, forKey: .name)
       try container.encodeIfPresent(arguments, forKey: .arguments)
       try container.encodeIfPresent(output, forKey: .output)
       try container.encodeIfPresent(summary, forKey: .summary)
+      try container.encodeIfPresent(encryptedContent, forKey: .encryptedContent)
 
       if let content {
         switch content {
@@ -1178,6 +1282,12 @@ private struct ResponsesClient {
   struct SummaryPart: Encodable {
     var type = "summary_text"
     var text: String
+  }
+
+  /// The `reasoning` request object. `nil` fields are omitted.
+  struct ReasoningConfig: Encodable {
+    var effort: String?
+    var summary: String?
   }
 
   struct Tool: Encodable {
@@ -1240,14 +1350,16 @@ private struct ResponsesClient {
   }
 
   /// An output item embedded in `response.output_item.added` / `.done`. Only
-  /// the function-call fields are decoded; other item kinds are identified by
-  /// `type` alone.
+  /// the function-call fields and a reasoning item's `encrypted_content` are
+  /// decoded; other item kinds are identified by `type` alone.
   struct OutputItem: Decodable {
     let type: String?
     let id: String?
     let callId: String?
     let name: String?
     let arguments: String?
+    // Present on `reasoning` items when encrypted reasoning was requested.
+    let encryptedContent: String?
 
     private enum CodingKeys: String, CodingKey {
       case type
@@ -1255,6 +1367,7 @@ private struct ResponsesClient {
       case callId = "call_id"
       case name
       case arguments
+      case encryptedContent = "encrypted_content"
     }
   }
 

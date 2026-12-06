@@ -20,7 +20,10 @@ import Testing
 func makeResponsesMockModel(
   name: String = "test-model",
   headers: [String: String] = [:],
-  supportsGuidedGeneration: Bool = true
+  supportsGuidedGeneration: Bool = true,
+  reasoningEffort: String? = nil,
+  reasoningSummary: String? = nil,
+  preservesReasoning: Bool = false
 ) -> ResponsesLanguageModel {
   let config = URLSessionConfiguration.ephemeral
   config.protocolClasses = [ResponsesMockSSEProtocol.self]
@@ -28,7 +31,10 @@ func makeResponsesMockModel(
     name: name,
     url: URL(string: "https://mock-responses.test/v1")!,
     additionalHeaders: headers,
-    supportsGuidedGeneration: supportsGuidedGeneration
+    supportsGuidedGeneration: supportsGuidedGeneration,
+    reasoningEffort: reasoningEffort,
+    reasoningSummary: reasoningSummary,
+    preservesReasoning: preservesReasoning
   )
   model.urlSession = URLSession(configuration: config)
   return model
