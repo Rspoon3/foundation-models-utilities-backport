@@ -43,12 +43,8 @@ extension LanguageModelSession.DynamicProfile {
 
 @available(iOS 27, macOS 27, visionOS 27, watchOS 27, *)
 private struct DropCompletedToolCallsModifier: LanguageModelSession.DynamicProfileModifier {
-  @SessionProperty(\.history)
-  private var history
-
   func body(content: Content) -> some DynamicProfile {
-    content.onPrompt {
-
+    content.historyTransform { history in
       let lastOutputIndex =
         history.lastIndex(where: { entry in
           if case .response = entry { return true }
@@ -64,7 +60,7 @@ private struct DropCompletedToolCallsModifier: LanguageModelSession.DynamicProfi
 
       let suffix = history.suffix(from: lastOutputIndex)
 
-      history = prefix + suffix
+      return prefix + suffix
     }
   }
 }
