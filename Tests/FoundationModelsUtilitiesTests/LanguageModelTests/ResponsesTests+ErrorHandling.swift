@@ -54,6 +54,49 @@ extension ResponsesTests {
       }
     }
 
+    @Test func `reads a nested error object from an error event`() async throws {
+      ResponsesMockSSEProtocol.handler = { _ in
+        (
+          200,
+          ResponsesMockSSE.events([
+            (
+              "error",
+              [
+                "error": [
+                  "type": "server_error",
+                  "code": "internal_error",
+                  "message": "The server had an error"
+                ]
+              ]
+            )
+          ])
+        )
+      }
+
+      let session = LanguageModelSession(model: makeResponsesMockModel())
+      do {
+        _ = try await session.respond(to: "test")
+        Issue.record("Expected the request to throw")
+      } catch {
+        #expect(error.localizedDescription.contains("The server had an error"))
+        #expect(error.localizedDescription.contains("internal_error"))
+      }
+    }
+
+    @Test func `includes the raw event when an error event has no message`() async throws {
+      ResponsesMockSSEProtocol.handler = { _ in
+        (200, ResponsesMockSSE.events([("error", ["detail": "something unexpected"])]))
+      }
+
+      let session = LanguageModelSession(model: makeResponsesMockModel())
+      do {
+        _ = try await session.respond(to: "test")
+        Issue.record("Expected the request to throw")
+      } catch {
+        #expect(error.localizedDescription.contains("something unexpected"))
+      }
+    }
+
     @Test func `includes code and param in the error description`() {
       let error = ResponsesLanguageModel.APIError(
         message: "Unsupported value",

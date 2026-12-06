@@ -669,11 +669,16 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
           }
 
         case "error":
+          // Servers send either top-level `message`/`code`/`param` fields or a
+          // nested `error` object. Fall back to the raw event so an
+          // unrecognized shape is still diagnosable.
+          let nested = event.error
+          let message = event.message ?? nested?.message
           throw ResponsesLanguageModel.APIError(
-            message: event.message ?? "Unknown error",
-            type: nil,
-            param: event.param,
-            code: event.code
+            message: message ?? "Unknown error: \(event.rawJSON ?? "no details")",
+            type: nested?.type,
+            param: event.param ?? nested?.param,
+            code: event.code ?? nested?.code
           )
 
         case "response.failed":
@@ -686,7 +691,8 @@ public struct ResponsesLanguageModel: Sendable, LanguageModel {
             )
           }
           throw ResponsesLanguageModel.APIError(
-            message: "Response failed with status \(event.response?.status ?? "failed")"
+            message:
+              "Response failed with status \(event.response?.status ?? "failed"): \(event.rawJSON ?? "no details")"
           )
 
         // response.created, response.in_progress, response.queued,
@@ -1150,7 +1156,9 @@ private struct ResponsesClient {
 
       let decoder = JSONDecoder()
       do {
-        return try decoder.decode(StreamEvent.self, from: Data(trimmedData.utf8))
+        var event = try decoder.decode(StreamEvent.self, from: Data(trimmedData.utf8))
+        event.rawJSON = trimmedData
+        return event
       } catch {
         if let response = try? decoder.decode(
           ResponsesLanguageModel.ErrorResponse.self,
@@ -1343,6 +1351,10 @@ private struct ResponsesClient {
     let summaryIndex: Int?
     // Name echoed by some servers on terminal function-call events.
     let name: String?
+    // Nested error object, used by some servers instead of top-level fields.
+    let error: ResponseError?
+    // The event's JSON as received, for diagnostics. Not decoded from the payload.
+    var rawJSON: String? = nil
 
     private enum CodingKeys: String, CodingKey {
       case type
@@ -1359,6 +1371,7 @@ private struct ResponsesClient {
       case param
       case summaryIndex = "summary_index"
       case name
+      case error
     }
   }
 
@@ -1419,6 +1432,8 @@ private struct ResponsesClient {
   struct ResponseError: Decodable {
     let code: String?
     let message: String?
+    let type: String?
+    let param: String?
   }
 }
 
